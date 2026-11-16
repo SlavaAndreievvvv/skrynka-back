@@ -1,6 +1,6 @@
 /**
  * Shared crypto test vector v1. MUST stay identical to
- * skrynka-front/src/core/crypto/__fixtures__/vector-v1.ts — both repos check it,
+ * skrynka-front/src/core/crypto/testing/vector-v1.ts — both repos check it,
  * which proves the client and this test helper derive the same keys.
  *
  * authKey cross-checked with node:crypto pbkdf2Sync + hkdfSync.
