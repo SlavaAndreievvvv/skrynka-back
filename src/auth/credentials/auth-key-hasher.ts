@@ -1,7 +1,7 @@
 import { Injectable, type OnModuleInit } from '@nestjs/common';
 import argon2 from 'argon2';
 import { randomBytes } from 'node:crypto';
-import { AUTH_KEY_BYTES } from './auth.constants.js';
+import { AUTH_KEY_BYTES } from '../auth.constants.js';
 
 const ARGON2_OPTIONS = { type: argon2.argon2id } as const;
 
@@ -24,14 +24,21 @@ export class AuthKeyHasher implements OnModuleInit {
     return argon2.hash(authKey, ARGON2_OPTIONS);
   }
 
-  /** `storedHash` is `undefined` for unknown users: a dummy hash is checked and `false` returned. */
-  async verify(
-    storedHash: string | undefined,
-    authKey: string,
-  ): Promise<boolean> {
-    const matches = await argon2
-      .verify(storedHash ?? this.dummyHash, authKey)
-      .catch(() => false);
-    return storedHash !== undefined && matches;
+  /** `storedHash` is `null` for unknown users: a dummy hash is checked and `false` returned. */
+  async verify(storedHash: string | null, authKey: string): Promise<boolean> {
+    const matches = await this.verifyOrFalse(
+      storedHash ?? this.dummyHash,
+      authKey,
+    );
+    return storedHash !== null && matches;
+  }
+
+  /** A corrupt stored hash must read as "no match", not crash the login. */
+  private async verifyOrFalse(hash: string, authKey: string): Promise<boolean> {
+    try {
+      return await argon2.verify(hash, authKey);
+    } catch {
+      return false;
+    }
   }
 }

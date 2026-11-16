@@ -17,18 +17,18 @@ export class RefreshTokensRepository {
     await this.db.insert(refreshTokens).values(token);
   }
 
-  /** Atomically deletes the token and returns what it was (single use). */
+  /** Atomically deletes the token and returns what it was (single use); `null` if unknown. */
   async consume(
     tokenHash: string,
-  ): Promise<Pick<StoredRefreshToken, 'userId' | 'expiresAt'> | undefined> {
-    const [consumed] = await this.db
+  ): Promise<Pick<StoredRefreshToken, 'userId' | 'expiresAt'> | null> {
+    const [consumedToken] = await this.db
       .delete(refreshTokens)
       .where(eq(refreshTokens.tokenHash, tokenHash))
       .returning({
         userId: refreshTokens.userId,
         expiresAt: refreshTokens.expiresAt,
       });
-    return consumed;
+    return consumedToken ?? null;
   }
 
   async deleteByHash(tokenHash: string): Promise<void> {

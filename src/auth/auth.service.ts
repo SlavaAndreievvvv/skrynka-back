@@ -3,60 +3,61 @@ import {
   Injectable,
   UnauthorizedException,
 } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
-import type { Env } from '../config/env.validation.js';
+import { AppConfigService } from '../config/app-config.service.js';
 import { UsersRepository } from '../users/users.repository.js';
 import { DEFAULT_KDF_ITERATIONS } from './auth.constants.js';
-import type { SessionTokens } from './auth.types.js';
-import { AuthKeyHasher } from './auth-key-hasher.js';
-import type { KdfParamsResponse } from './dto/auth.responses.js';
-import type { LoginDto } from './dto/login.dto.js';
-import type { RegisterDto } from './dto/register.dto.js';
-import { fakeKdfSalt } from './fake-kdf.js';
+import type {
+  KdfParams,
+  LoginInput,
+  RegisterInput,
+  SessionTokens,
+} from './auth.types.js';
+import { AuthKeyHasher } from './credentials/auth-key-hasher.js';
+import { buildFakeKdfSalt } from './credentials/fake-kdf.js';
 import { TokenService } from './tokens/token.service.js';
 
 /** Authentication use cases. Emails arrive already normalized by the DTOs. */
 @Injectable()
 export class AuthService {
-  private readonly preloginSecret: string;
-
   constructor(
     private readonly users: UsersRepository,
     private readonly hasher: AuthKeyHasher,
     private readonly tokens: TokenService,
-    config: ConfigService<Env, true>,
-  ) {
-    this.preloginSecret = config.get('PRELOGIN_SECRET', { infer: true });
-  }
+    private readonly appConfig: AppConfigService,
+  ) {}
 
   /** Real KDF params for known emails, deterministic fake ones otherwise. */
-  async getKdfParams(email: string): Promise<KdfParamsResponse> {
+  async getKdfParams(email: string): Promise<KdfParams> {
     const user = await this.users.findByEmail(email);
     if (user) {
       return { kdfSalt: user.kdfSalt, kdfIterations: user.kdfIterations };
     }
     return {
-      kdfSalt: fakeKdfSalt(this.preloginSecret, email),
+      kdfSalt: buildFakeKdfSalt(this.appConfig.preloginSecret, email),
       kdfIterations: DEFAULT_KDF_ITERATIONS,
     };
   }
 
-  async register(dto: RegisterDto): Promise<SessionTokens> {
+  async register(input: RegisterInput): Promise<SessionTokens> {
     const user = await this.users.createIfEmailFree({
-      email: dto.email,
-      authHash: await this.hasher.hash(dto.authKey),
-      kdfSalt: dto.kdfSalt,
-      kdfIterations: dto.kdfIterations,
+      email: input.email,
+      authHash: await this.hasher.hash(input.authKey),
+      kdfSalt: input.kdfSalt,
+      kdfIterations: input.kdfIterations,
     });
     if (!user) throw new ConflictException('Email already registered');
 
     return this.tokens.issue(user);
   }
 
-  async login(dto: LoginDto): Promise<SessionTokens> {
-    const user = await this.users.findByEmail(dto.email);
-    const valid = await this.hasher.verify(user?.authHash, dto.authKey);
-    if (!user || !valid) throw new UnauthorizedException('Invalid credentials');
+  async login(input: LoginInput): Promise<SessionTokens> {
+    const user = await this.users.findByEmail(input.email);
+    // Verify even for unknown emails (dummy hash) so timing does not leak existence.
+    const storedHash = user ? user.authHash : null;
+    const isAuthKeyValid = await this.hasher.verify(storedHash, input.authKey);
+    if (!user || !isAuthKeyValid) {
+      throw new UnauthorizedException('Invalid credentials');
+    }
 
     await this.tokens.purgeExpired(user.id);
     return this.tokens.issue(user);
@@ -64,7 +65,7 @@ export class AuthService {
 
   async refresh(refreshToken: string | undefined): Promise<SessionTokens> {
     const userId = await this.tokens.redeem(refreshToken);
-    const user = userId ? await this.users.findById(userId) : undefined;
+    const user = userId ? await this.users.findById(userId) : null;
     if (!user) throw new UnauthorizedException();
 
     return this.tokens.issue(user);

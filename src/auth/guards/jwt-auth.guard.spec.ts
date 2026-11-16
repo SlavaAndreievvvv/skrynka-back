@@ -1,6 +1,8 @@
 import { type ExecutionContext, UnauthorizedException } from '@nestjs/common';
+import { Reflector } from '@nestjs/core';
 import { JwtService } from '@nestjs/jwt';
-import type { AuthenticatedRequest } from '../auth.types.js';
+import type { AuthenticatedRequest } from '../../common/auth/auth-user.js';
+import { Public } from '../../common/auth/public.decorator.js';
 import { extractBearerToken, JwtAuthGuard } from './jwt-auth.guard.js';
 
 const jwt = new JwtService({
@@ -8,12 +10,26 @@ const jwt = new JwtService({
   signOptions: { algorithm: 'HS256', expiresIn: 900 },
   verifyOptions: { algorithms: ['HS256'] },
 });
-const guard = new JwtAuthGuard(jwt);
+const guard = new JwtAuthGuard(jwt, new Reflector());
 
-function contextWith(authorization?: string) {
+class ProtectedController {
+  handler() {}
+}
+
+@Public()
+class PublicController {
+  handler() {}
+}
+
+function contextWith(
+  authorization?: string,
+  controller: new () => { handler(): void } = ProtectedController,
+) {
   const req = { headers: { authorization } } as unknown as AuthenticatedRequest;
   const ctx = {
     switchToHttp: () => ({ getRequest: () => req }),
+    getHandler: () => controller.prototype.handler,
+    getClass: () => controller,
   } as unknown as ExecutionContext;
   return { req, ctx };
 }
@@ -47,7 +63,7 @@ describe('JwtAuthGuard', () => {
       'wrong secret',
       `Bearer ${new JwtService({ secret: 'x'.repeat(48) }).sign({ sub: 'u', email: 'e' })}`,
     ],
-  ])('rejects %s', async (_case, header) => {
+  ])('rejects %s on a protected route', async (_case, header) => {
     await expect(
       guard.canActivate(contextWith(header).ctx),
     ).rejects.toBeInstanceOf(UnauthorizedException);
@@ -58,5 +74,11 @@ describe('JwtAuthGuard', () => {
     await expect(
       guard.canActivate(contextWith(`Bearer ${token}`).ctx),
     ).rejects.toBeInstanceOf(UnauthorizedException);
+  });
+
+  it('lets @Public() routes through without a token', async () => {
+    const { req, ctx } = contextWith(undefined, PublicController);
+    await expect(guard.canActivate(ctx)).resolves.toBe(true);
+    expect(req.user).toBeUndefined();
   });
 });

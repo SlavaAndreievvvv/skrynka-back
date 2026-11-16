@@ -5,7 +5,7 @@ import {
   testNamespace,
   type TestApp,
 } from './helpers/app.js';
-import { deriveKeys, randomB64 } from './helpers/client-crypto.js';
+import { deriveKeys, randomBase64 } from './helpers/client-crypto.js';
 import { refreshCookie, refreshCookieLine } from './helpers/cookies.js';
 import {
   bearer,
@@ -58,7 +58,7 @@ describe('Auth (e2e)', () => {
 
   describe('register', () => {
     it('201 with only accessToken in the body and a locked-down refresh cookie', async () => {
-      const kdfSalt = randomB64(16);
+      const kdfSalt = randomBase64(16);
       const keys = await deriveKeys(password, kdfSalt, ITERATIONS);
       const res = await http(app)
         .post('/api/auth/register')
@@ -87,8 +87,8 @@ describe('Auth (e2e)', () => {
 
     it('409 for an email that is already registered (also after normalization)', async () => {
       const body = {
-        authKey: randomB64(32),
-        kdfSalt: randomB64(16),
+        authKey: randomBase64(32),
+        kdfSalt: randomBase64(16),
         kdfIterations: ITERATIONS,
       };
       await http(app)

@@ -1,19 +1,14 @@
 import { Injectable } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { createHash, randomBytes } from 'node:crypto';
-import { DAY_MS } from '../../common/time.js';
-import { base64UrlPattern } from '../../common/validation/base64.js';
-import type { Env } from '../../config/env.validation.js';
+import type { AuthUser } from '../../common/auth/auth-user.js';
+import { buildBase64UrlPattern } from '../../common/validation/base64.js';
+import { AppConfigService } from '../../config/app-config.service.js';
 import { REFRESH_TOKEN_BYTES } from '../auth.constants.js';
-import type {
-  AccessTokenPayload,
-  AuthUser,
-  SessionTokens,
-} from '../auth.types.js';
+import type { AccessTokenPayload, SessionTokens } from '../auth.types.js';
 import { RefreshTokensRepository } from './refresh-tokens.repository.js';
 
-const REFRESH_TOKEN_PATTERN = base64UrlPattern(REFRESH_TOKEN_BYTES);
+const REFRESH_TOKEN_PATTERN = buildBase64UrlPattern(REFRESH_TOKEN_BYTES);
 
 /** Only the SHA-256 of a refresh token is ever stored. */
 export function hashRefreshToken(token: string): string {
@@ -23,23 +18,20 @@ export function hashRefreshToken(token: string): string {
 /** Issues access/refresh token pairs and manages refresh-token lifecycle. */
 @Injectable()
 export class TokenService {
-  private readonly refreshTtlMs: number;
-
   constructor(
     private readonly jwt: JwtService,
     private readonly refreshTokens: RefreshTokensRepository,
-    config: ConfigService<Env, true>,
-  ) {
-    this.refreshTtlMs =
-      config.get('REFRESH_TOKEN_TTL_DAYS', { infer: true }) * DAY_MS;
-  }
+    private readonly appConfig: AppConfigService,
+  ) {}
 
   async issue(user: AuthUser): Promise<SessionTokens> {
     const payload: AccessTokenPayload = { sub: user.id, email: user.email };
     const accessToken = await this.jwt.signAsync(payload);
 
     const refreshToken = randomBytes(REFRESH_TOKEN_BYTES).toString('base64url');
-    const refreshExpiresAt = new Date(Date.now() + this.refreshTtlMs);
+    const refreshExpiresAt = new Date(
+      Date.now() + this.appConfig.refreshTokenTtlMs,
+    );
     await this.refreshTokens.create({
       userId: user.id,
       tokenHash: hashRefreshToken(refreshToken),
@@ -51,16 +43,14 @@ export class TokenService {
 
   /**
    * Single-use redemption (rotation): the token is deleted whether or not it is valid.
-   * Returns the owner's id, or `undefined` if the token is malformed, unknown or expired.
+   * Returns the owner's id, or `null` if the token is malformed, unknown or expired.
    */
-  async redeem(refreshToken: string | undefined): Promise<string | undefined> {
-    if (!this.isWellFormed(refreshToken)) return undefined;
+  async redeem(refreshToken: string | undefined): Promise<string | null> {
+    if (!this.isWellFormed(refreshToken)) return null;
     const consumed = await this.refreshTokens.consume(
       hashRefreshToken(refreshToken),
     );
-    if (!consumed || consumed.expiresAt.getTime() <= Date.now()) {
-      return undefined;
-    }
+    if (!consumed || consumed.expiresAt.getTime() <= Date.now()) return null;
     return consumed.userId;
   }
 

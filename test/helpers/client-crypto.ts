@@ -5,13 +5,14 @@
 const subtle = globalThis.crypto.subtle;
 const enc = new TextEncoder();
 
-export const b64 = (bytes: ArrayBuffer | Uint8Array) =>
+export const toBase64 = (bytes: ArrayBuffer | Uint8Array) =>
   Buffer.from(
     bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes),
   ).toString('base64');
-export const unb64 = (s: string) => new Uint8Array(Buffer.from(s, 'base64'));
-export const randomB64 = (n: number) =>
-  b64(globalThis.crypto.getRandomValues(new Uint8Array(n)));
+export const fromBase64 = (s: string) =>
+  new Uint8Array(Buffer.from(s, 'base64'));
+export const randomBase64 = (n: number) =>
+  toBase64(globalThis.crypto.getRandomValues(new Uint8Array(n)));
 
 export interface ClientKeys {
   encKey: CryptoKey;
@@ -31,7 +32,7 @@ export async function deriveKeys(
     ['deriveBits'],
   );
   const masterBits = await subtle.deriveBits(
-    { name: 'PBKDF2', hash: 'SHA-256', salt: unb64(kdfSalt), iterations },
+    { name: 'PBKDF2', hash: 'SHA-256', salt: fromBase64(kdfSalt), iterations },
     pw,
     256,
   );
@@ -53,7 +54,7 @@ export async function deriveKeys(
     ['encrypt', 'decrypt'],
   );
   const authBits = await subtle.deriveBits(hkdf('skrynka/auth'), master, 256);
-  return { encKey, authKey: b64(authBits) };
+  return { encKey, authKey: toBase64(authBits) };
 }
 
 export async function encryptJson(key: CryptoKey, data: unknown) {
@@ -63,7 +64,7 @@ export async function encryptJson(key: CryptoKey, data: unknown) {
     key,
     enc.encode(JSON.stringify(data)),
   );
-  return { iv: b64(iv), ciphertext: b64(ct) };
+  return { iv: toBase64(iv), ciphertext: toBase64(ct) };
 }
 
 export async function decryptJson<T>(
@@ -71,9 +72,9 @@ export async function decryptJson<T>(
   payload: { iv: string; ciphertext: string },
 ): Promise<T> {
   const pt = await subtle.decrypt(
-    { name: 'AES-GCM', iv: unb64(payload.iv) },
+    { name: 'AES-GCM', iv: fromBase64(payload.iv) },
     key,
-    unb64(payload.ciphertext),
+    fromBase64(payload.ciphertext),
   );
   return JSON.parse(new TextDecoder().decode(pt)) as T;
 }

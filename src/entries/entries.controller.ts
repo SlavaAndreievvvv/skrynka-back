@@ -9,16 +9,14 @@ import {
   ParseUUIDPipe,
   Patch,
   Post,
-  UseGuards,
 } from '@nestjs/common';
-import type { AuthUser } from '../auth/auth.types.js';
-import { CurrentUser } from '../auth/decorators/current-user.decorator.js';
-import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard.js';
+import type { AuthUser } from '../common/auth/auth-user.js';
+import { CurrentUser } from '../common/auth/current-user.decorator.js';
 import { EntryPayloadDto } from './dto/entry-payload.dto.js';
 import type { EntryResponse } from './dto/entry.response.js';
 import { EntriesService } from './entries.service.js';
 
-@UseGuards(JwtAuthGuard)
+/** Protected by the global JwtAuthGuard (no @Public()). */
 @Controller('entries')
 export class EntriesController {
   constructor(private readonly entries: EntriesService) {}

@@ -1,5 +1,5 @@
 import { http, type TestApp } from './app.js';
-import { type ClientKeys, deriveKeys, randomB64 } from './client-crypto.js';
+import { type ClientKeys, deriveKeys, randomBase64 } from './client-crypto.js';
 import { refreshCookie } from './cookies.js';
 
 /** Same default as the client and the fake prelogin answer. */
@@ -24,7 +24,7 @@ export async function registerUser(
   email: string,
   password: string,
 ): Promise<TestUser> {
-  const kdfSalt = randomB64(16);
+  const kdfSalt = randomBase64(16);
   const keys = await deriveKeys(password, kdfSalt, ITERATIONS);
   const res = await http(app)
     .post('/api/auth/register')

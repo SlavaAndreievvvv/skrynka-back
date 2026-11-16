@@ -1,8 +1,19 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["typescript", "unicorn", "oxc", "import"],
   "rules": {
-    "typescript/no-explicit-any": "off",
-    "typescript/no-floating-promises": "error"
+    "typescript/no-explicit-any": "error",
+    "typescript/no-floating-promises": "error",
+    "typescript/no-non-null-assertion": "error",
+    "typescript/no-namespace": "error",
+
+    "eqeqeq": "error",
+    "no-else-return": "error",
+    "no-nested-ternary": "error",
+    "no-void": "error",
+    "no-console": "error",
+    "max-params": ["error", { "max": 4 }],
+    "import/first": "error"
   },
   "env": {
     "node": true

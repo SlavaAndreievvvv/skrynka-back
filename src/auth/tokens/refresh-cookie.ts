@@ -1,27 +1,27 @@
 import { Injectable } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
 import type { CookieOptions, Request, Response } from 'express';
-import { API_PREFIX } from '../app.constants.js';
-import type { Env } from '../config/env.validation.js';
-import { AUTH_ROUTE, REFRESH_COOKIE_NAME } from './auth.constants.js';
+import { API_PREFIX } from '../../app.constants.js';
+import { AppConfigService } from '../../config/app-config.service.js';
+import { AUTH_ROUTE, REFRESH_COOKIE_NAME } from '../auth.constants.js';
 
 /** The httpOnly refresh-token cookie, scoped to the auth routes only. */
 @Injectable()
 export class RefreshCookie {
   private readonly options: CookieOptions;
 
-  constructor(config: ConfigService<Env, true>) {
+  constructor(appConfig: AppConfigService) {
     this.options = {
       httpOnly: true,
       sameSite: 'strict',
       path: `/${API_PREFIX}/${AUTH_ROUTE}`,
-      secure: config.get('COOKIE_SECURE', { infer: true }),
+      secure: appConfig.cookieSecure,
     };
   }
 
+  /** Boundary helper: cookies are untrusted input. */
   read(req: Request): string | undefined {
-    const value: unknown = req.cookies?.[REFRESH_COOKIE_NAME];
-    return typeof value === 'string' ? value : undefined;
+    const refreshToken: unknown = req.cookies?.[REFRESH_COOKIE_NAME];
+    return typeof refreshToken === 'string' ? refreshToken : undefined;
   }
 
   write(res: Response, token: string, expires: Date): void {

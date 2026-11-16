@@ -5,7 +5,7 @@ import {
   testNamespace,
   type TestApp,
 } from './helpers/app.js';
-import { randomB64 } from './helpers/client-crypto.js';
+import { randomBase64 } from './helpers/client-crypto.js';
 import { bearer, ITERATIONS, registerUser } from './helpers/users.js';
 
 const ns = testNamespace('validation');
@@ -29,15 +29,15 @@ describe('Validation (e2e) → 400', () => {
   describe('auth bodies', () => {
     const valid = () => ({
       email: `${ns}-new@example.test`,
-      authKey: randomB64(32),
-      kdfSalt: randomB64(16),
+      authKey: randomBase64(32),
+      kdfSalt: randomBase64(16),
       kdfIterations: ITERATIONS,
     });
 
     it.each([
       ['an unknown field', { extra: 1 }],
-      ['authKey of 31 bytes', { authKey: randomB64(31) }],
-      ['kdfSalt of 15 bytes', { kdfSalt: randomB64(15) }],
+      ['authKey of 31 bytes', { authKey: randomBase64(31) }],
+      ['kdfSalt of 15 bytes', { kdfSalt: randomBase64(15) }],
       ['kdfIterations below 100 000', { kdfIterations: 99_999 }],
       ['kdfIterations above 5 000 000', { kdfIterations: 5_000_001 }],
       ['an invalid email', { email: 'not-an-email' }],
@@ -57,11 +57,11 @@ describe('Validation (e2e) → 400', () => {
   });
 
   describe('entry bodies and ids', () => {
-    const iv = randomB64(12);
+    const iv = randomBase64(12);
 
     it.each([
       ['an unknown field', { iv, ciphertext: 'AAAA', userId: 'x' }],
-      ['an IV of 16 bytes', { iv: randomB64(16), ciphertext: 'AAAA' }],
+      ['an IV of 16 bytes', { iv: randomBase64(16), ciphertext: 'AAAA' }],
       ['non-base64 ciphertext', { iv, ciphertext: 'not base64!' }],
       ['empty ciphertext', { iv, ciphertext: '' }],
       [

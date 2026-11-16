@@ -1,12 +1,12 @@
 import { ConflictException, UnauthorizedException } from '@nestjs/common';
-import type { ConfigService } from '@nestjs/config';
-import type { Env } from '../config/env.validation.js';
+
+import type { AppConfigService } from '../config/app-config.service.js';
 import type { User } from '../db/schema.js';
 import type { UsersRepository } from '../users/users.repository.js';
-import type { AuthKeyHasher } from './auth-key-hasher.js';
+import type { AuthKeyHasher } from './credentials/auth-key-hasher.js';
 import { DEFAULT_KDF_ITERATIONS } from './auth.constants.js';
 import { AuthService } from './auth.service.js';
-import { fakeKdfSalt } from './fake-kdf.js';
+import { buildFakeKdfSalt } from './credentials/fake-kdf.js';
 import type { TokenService } from './tokens/token.service.js';
 
 const SECRET = 'p'.repeat(48);
@@ -28,8 +28,8 @@ const user: User = {
 
 function setup() {
   const users = {
-    findByEmail: vi.fn().mockResolvedValue(undefined),
-    findById: vi.fn().mockResolvedValue(undefined),
+    findByEmail: vi.fn().mockResolvedValue(null),
+    findById: vi.fn().mockResolvedValue(null),
     createIfEmailFree: vi.fn(),
   };
   const hasher = {
@@ -38,16 +38,16 @@ function setup() {
   };
   const tokenService = {
     issue: vi.fn().mockResolvedValue(tokens),
-    redeem: vi.fn().mockResolvedValue(undefined),
+    redeem: vi.fn().mockResolvedValue(null),
     revoke: vi.fn().mockResolvedValue(undefined),
     purgeExpired: vi.fn().mockResolvedValue(undefined),
   };
-  const config = { get: () => SECRET } as unknown as ConfigService<Env, true>;
+  const appConfig = { preloginSecret: SECRET } as AppConfigService;
   const service = new AuthService(
     users as unknown as UsersRepository,
     hasher as unknown as AuthKeyHasher,
     tokenService as unknown as TokenService,
-    config,
+    appConfig,
   );
   return { service, users, hasher, tokens: tokenService };
 }
@@ -66,7 +66,7 @@ describe('AuthService', () => {
     it('returns the deterministic fake params for an unknown email', async () => {
       const { service } = setup();
       await expect(service.getKdfParams('ghost@b.co')).resolves.toEqual({
-        kdfSalt: fakeKdfSalt(SECRET, 'ghost@b.co'),
+        kdfSalt: buildFakeKdfSalt(SECRET, 'ghost@b.co'),
         kdfIterations: DEFAULT_KDF_ITERATIONS,
       });
     });
@@ -98,7 +98,7 @@ describe('AuthService', () => {
 
     it('throws 409 when the email is taken', async () => {
       const { service, users, tokens: t } = setup();
-      users.createIfEmailFree.mockResolvedValue(undefined);
+      users.createIfEmailFree.mockResolvedValue(null);
       await expect(service.register(dto)).rejects.toBeInstanceOf(
         ConflictException,
       );
@@ -134,7 +134,7 @@ describe('AuthService', () => {
       await expect(service.login(dto)).rejects.toBeInstanceOf(
         UnauthorizedException,
       );
-      expect(hasher.verify).toHaveBeenCalledWith(undefined, AUTH_KEY);
+      expect(hasher.verify).toHaveBeenCalledWith(null, AUTH_KEY);
       expect(t.issue).not.toHaveBeenCalled();
     });
   });

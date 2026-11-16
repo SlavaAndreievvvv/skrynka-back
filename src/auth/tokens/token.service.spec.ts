@@ -1,7 +1,6 @@
-import type { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { createHash, randomBytes } from 'node:crypto';
-import type { Env } from '../../config/env.validation.js';
+import type { AppConfigService } from '../../config/app-config.service.js';
 import type { RefreshTokensRepository } from './refresh-tokens.repository.js';
 import { hashRefreshToken, TokenService } from './token.service.js';
 
@@ -22,11 +21,11 @@ function setup() {
     signOptions: { algorithm: 'HS256', expiresIn: 900 },
     verifyOptions: { algorithms: ['HS256'] },
   });
-  const config = { get: () => 30 } as unknown as ConfigService<Env, true>;
+  const appConfig = { refreshTokenTtlMs: 30 * DAY } as AppConfigService;
   const service = new TokenService(
     jwt,
     repo as unknown as RefreshTokensRepository,
-    config,
+    appConfig,
   );
   return { service, repo, jwt };
 }
@@ -78,10 +77,10 @@ describe('TokenService', () => {
 
   describe('redeem', () => {
     it.each([undefined, '', 'short', 'A'.repeat(43) + '=', '+'.repeat(43)])(
-      'returns undefined for malformed %j without touching storage',
+      'returns null for malformed %j without touching storage',
       async (token) => {
         const { service, repo } = setup();
-        await expect(service.redeem(token)).resolves.toBeUndefined();
+        await expect(service.redeem(token)).resolves.toBeNull();
         expect(repo.consume).not.toHaveBeenCalled();
       },
     );
@@ -98,16 +97,16 @@ describe('TokenService', () => {
       expect(repo.consume).toHaveBeenCalledWith(hashRefreshToken(token));
     });
 
-    it('returns undefined for an unknown (already used) token', async () => {
+    it('returns null for an unknown (already used) token', async () => {
       const { service, repo } = setup();
-      repo.consume.mockResolvedValue(undefined);
-      await expect(service.redeem(wellFormedToken())).resolves.toBeUndefined();
+      repo.consume.mockResolvedValue(null);
+      await expect(service.redeem(wellFormedToken())).resolves.toBeNull();
     });
 
-    it('returns undefined for an expired token (which is still consumed)', async () => {
+    it('returns null for an expired token (which is still consumed)', async () => {
       const { service, repo } = setup();
       repo.consume.mockResolvedValue({ userId: user.id, expiresAt: NOW });
-      await expect(service.redeem(wellFormedToken())).resolves.toBeUndefined();
+      await expect(service.redeem(wellFormedToken())).resolves.toBeNull();
       expect(repo.consume).toHaveBeenCalledOnce();
     });
   });

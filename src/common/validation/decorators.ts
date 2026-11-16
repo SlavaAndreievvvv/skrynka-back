@@ -7,7 +7,7 @@ import {
   MaxLength,
   type ValidationArguments,
 } from 'class-validator';
-import { BASE64_PATTERN, base64Pattern } from './base64.js';
+import { BASE64_PATTERN, buildBase64Pattern } from './base64.js';
 
 /** RFC 5321 practical upper bound for an address. */
 const EMAIL_MAX_LENGTH = 254;
@@ -26,7 +26,7 @@ export const IsNormalizedEmail = () =>
 
 /** Standard base64 that decodes to exactly `bytes` bytes. */
 export const IsBase64Bytes = (bytes: number) =>
-  Matches(base64Pattern(bytes), {
+  Matches(buildBase64Pattern(bytes), {
     message: ({ property }: ValidationArguments) =>
       `${property} must be base64 of ${bytes} bytes`,
   });

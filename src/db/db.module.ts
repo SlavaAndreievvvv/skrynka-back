@@ -4,9 +4,9 @@ import {
   Module,
   type OnApplicationShutdown,
 } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
 import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
 import pg from 'pg';
+import { AppConfigService } from '../config/app-config.service.js';
 import * as schema from './schema.js';
 
 export const DB = Symbol('DB');
@@ -14,16 +14,15 @@ export const PG_POOL = Symbol('PG_POOL');
 
 export type Database = NodePgDatabase<typeof schema>;
 
+/** Only repositories inject `DB`; services never touch Drizzle. */
 @Global()
 @Module({
   providers: [
     {
       provide: PG_POOL,
-      inject: [ConfigService],
-      useFactory: (config: ConfigService) =>
-        new pg.Pool({
-          connectionString: config.getOrThrow<string>('DATABASE_URL'),
-        }),
+      inject: [AppConfigService],
+      useFactory: (appConfig: AppConfigService) =>
+        new pg.Pool({ connectionString: appConfig.databaseUrl }),
     },
     {
       provide: DB,

@@ -8,6 +8,7 @@ import {
   Res,
 } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
+import { Public } from '../common/auth/public.decorator.js';
 import type { Request, Response } from 'express';
 import {
   AUTH_ROUTE,
@@ -23,8 +24,9 @@ import type {
 import { LoginDto } from './dto/login.dto.js';
 import { PreloginDto } from './dto/prelogin.dto.js';
 import { RegisterDto } from './dto/register.dto.js';
-import { RefreshCookie } from './refresh-cookie.js';
+import { RefreshCookie } from './tokens/refresh-cookie.js';
 
+@Public()
 @Throttle(AUTH_THROTTLE)
 @Controller(AUTH_ROUTE)
 export class AuthController {

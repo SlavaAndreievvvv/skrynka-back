@@ -26,9 +26,9 @@ describe('AuthKeyHasher', () => {
     await expect(hasher.verify(hash, authKey())).resolves.toBe(false);
   });
 
-  it('returns false for an unknown user, still running a real argon2 verify', async () => {
+  it('returns false for an unknown user (null hash), still running a real argon2 verify', async () => {
     const spy = vi.spyOn(argon2, 'verify');
-    await expect(hasher.verify(undefined, authKey())).resolves.toBe(false);
+    await expect(hasher.verify(null, authKey())).resolves.toBe(false);
     expect(spy).toHaveBeenCalledOnce();
     expect(spy.mock.calls[0][0]).toMatch(/^\$argon2id\$/);
     spy.mockRestore();
