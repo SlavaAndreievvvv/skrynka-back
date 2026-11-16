@@ -1,0 +1,62 @@
+import { type ExecutionContext, UnauthorizedException } from '@nestjs/common';
+import { JwtService } from '@nestjs/jwt';
+import type { AuthenticatedRequest } from '../auth.types.js';
+import { extractBearerToken, JwtAuthGuard } from './jwt-auth.guard.js';
+
+const jwt = new JwtService({
+  secret: 'j'.repeat(48),
+  signOptions: { algorithm: 'HS256', expiresIn: 900 },
+  verifyOptions: { algorithms: ['HS256'] },
+});
+const guard = new JwtAuthGuard(jwt);
+
+function contextWith(authorization?: string) {
+  const req = { headers: { authorization } } as unknown as AuthenticatedRequest;
+  const ctx = {
+    switchToHttp: () => ({ getRequest: () => req }),
+  } as unknown as ExecutionContext;
+  return { req, ctx };
+}
+
+describe('extractBearerToken', () => {
+  it.each([
+    ['Bearer abc.def.ghi', 'abc.def.ghi'],
+    ['bearer abc', undefined],
+    ['Bearer', undefined],
+    ['Bearer a b', undefined],
+    ['Basic abc', undefined],
+    [undefined, undefined],
+    [['Bearer abc'], undefined],
+  ])('%j → %j', (header, expected) => {
+    expect(extractBearerToken(header)).toBe(expected);
+  });
+});
+
+describe('JwtAuthGuard', () => {
+  it('sets req.user from a valid token', async () => {
+    const token = await jwt.signAsync({ sub: 'user-id', email: 'a@b.co' });
+    const { req, ctx } = contextWith(`Bearer ${token}`);
+    await expect(guard.canActivate(ctx)).resolves.toBe(true);
+    expect(req.user).toEqual({ id: 'user-id', email: 'a@b.co' });
+  });
+
+  it.each([
+    ['no header', undefined],
+    ['garbage', 'Bearer garbage'],
+    [
+      'wrong secret',
+      `Bearer ${new JwtService({ secret: 'x'.repeat(48) }).sign({ sub: 'u', email: 'e' })}`,
+    ],
+  ])('rejects %s', async (_case, header) => {
+    await expect(
+      guard.canActivate(contextWith(header).ctx),
+    ).rejects.toBeInstanceOf(UnauthorizedException);
+  });
+
+  it('rejects a validly signed token without the expected claims', async () => {
+    const token = await jwt.signAsync({ foo: 'bar' });
+    await expect(
+      guard.canActivate(contextWith(`Bearer ${token}`).ctx),
+    ).rejects.toBeInstanceOf(UnauthorizedException);
+  });
+});

@@ -1,0 +1,14 @@
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: skrynka
+      POSTGRES_PASSWORD: skrynka
+      POSTGRES_DB: skrynka
+    ports:
+      - "5432:5432"
+    volumes:
+      - skrynka-db:/var/lib/postgresql/data
+volumes:
+  skrynka-db:
