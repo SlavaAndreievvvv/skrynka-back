@@ -20,15 +20,21 @@ export function extractBearerToken(header: unknown): string | undefined {
   return typeof header === 'string' ? BEARER.exec(header)?.[1] : undefined;
 }
 
-function isAccessTokenPayload(claims: unknown): claims is AccessTokenPayload {
+function isPlainObject(
+  candidate: unknown,
+): candidate is Record<string, unknown> {
   return (
-    typeof claims === 'object' &&
-    claims !== null &&
-    'sub' in claims &&
-    typeof claims.sub === 'string' &&
-    'email' in claims &&
-    typeof claims.email === 'string'
+    typeof candidate === 'object' &&
+    candidate !== null &&
+    !Array.isArray(candidate)
   );
+}
+
+function isAccessTokenPayload(claims: unknown): claims is AccessTokenPayload {
+  if (!isPlainObject(claims)) return false;
+  const hasSubject = typeof claims.sub === 'string';
+  const hasEmail = typeof claims.email === 'string';
+  return hasSubject && hasEmail;
 }
 
 /**
