@@ -14,4 +14,6 @@ npm test                    # unit
 npm run test:e2e            # e2e against the Docker DB
 ```
 
+CI (`.github/workflows/ci.yml`): audit, lint, types, build, unit and e2e against a PostgreSQL service container, with throwaway secrets generated per run. Dependabot updates npm packages and the SHA-pinned actions weekly.
+
 Rules for contributors (and coding agents): [`CLAUDE.md`](CLAUDE.md) → `docs/rules/`.

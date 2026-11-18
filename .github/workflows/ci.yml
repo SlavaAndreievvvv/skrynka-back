@@ -1,0 +1,75 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+# Least privilege: the workflow only reads the code.
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: lint · types · unit · e2e
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: skrynka
+          POSTGRES_PASSWORD: skrynka
+          POSTGRES_DB: skrynka
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U skrynka"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      DATABASE_URL: postgres://skrynka:skrynka@127.0.0.1:5432/skrynka
+      WEB_ORIGIN: http://localhost:5173
+      ACCESS_TOKEN_TTL: '900'
+      REFRESH_TOKEN_TTL_DAYS: '30'
+      COOKIE_SECURE: 'false'
+
+    steps:
+      # Actions are pinned to full commit SHAs (a tag can be moved); Dependabot keeps them current.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+          cache: npm
+
+      - run: npm ci
+
+      - name: Generate throwaway secrets
+        run: |
+          jwt_secret="$(openssl rand -base64 48)"
+          prelogin_secret="$(openssl rand -base64 48)"
+          echo "::add-mask::$jwt_secret"
+          echo "::add-mask::$prelogin_secret"
+          echo "JWT_SECRET=$jwt_secret" >> "$GITHUB_ENV"
+          echo "PRELOGIN_SECRET=$prelogin_secret" >> "$GITHUB_ENV"
+
+      - name: Audit runtime dependencies
+        run: npm audit --omit=dev --audit-level=high
+
+      - run: npm run lint
+      - run: npx tsc --noEmit -p tsconfig.json
+      - run: npm run build
+      - run: npm test
+      - run: npm run db:migrate
+      - run: npm run test:e2e
