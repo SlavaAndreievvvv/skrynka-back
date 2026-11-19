@@ -23,6 +23,7 @@ const user: User = {
   authHash: '$argon2id$stored',
   kdfSalt: 'c2FsdHNhbHRzYWx0c2FsdA==',
   kdfIterations: 700_000,
+  credentialsVersion: 1,
   createdAt: new Date(),
 };
 

@@ -16,6 +16,9 @@ export const users = pgTable('users', {
   // base64, 16 bytes.
   kdfSalt: text('kdf_salt').notNull(),
   kdfIterations: integer('kdf_iterations').notNull(),
+  // Bumped on every master-password change; access tokens carry it, so tokens
+  // issued before the change (other tabs/devices, still holding the old key) stop working.
+  credentialsVersion: integer('credentials_version').notNull().default(1),
   createdAt: timestamp('created_at', { withTimezone: true })
     .notNull()
     .defaultNow(),

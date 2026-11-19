@@ -11,11 +11,13 @@ src/
 │  ├─ auth/                                  AuthUser type · @CurrentUser() · @Public()
 │  ├─ filters/                               AllExceptionsFilter · describeErrorSafely
 │  ├─ validation/                            buildBase64Pattern · @IsBase64Bytes · @IsBase64Data · @IsNormalizedEmail
+│  ├─ dto/                                   EntryPayloadDto (shared by entries and the password change)
 │  └─ time.ts
 ├─ users/                                    UsersRepository (+ module)
 ├─ auth/                                     module · controller · service · constants · types
 │  ├─ credentials/                           AuthKeyHasher · buildFakeKdfSalt
 │  ├─ tokens/                                TokenService · RefreshTokensRepository · RefreshCookie
+│  ├─ password-change/                       controller (POST /account/password) · service · repository (one transaction) · hasSameEntrySet
 │  ├─ guards/                                JwtAuthGuard (registered globally in AppModule)
 │  └─ dto/
 └─ entries/                                  module · controller · service · repository · types · dto/
@@ -58,7 +60,7 @@ entries (domain)    →                          common, config, db
 
 ## Not used (deliberately)
 
-No `TransactionHost` (no multi-step transactions yet), no response envelope `{ data, meta, success }`, no error codes in responses (status is unambiguous per endpoint), no `@/` path aliases. `AGENTS.md`-style suggestions from the Nest template (Observe telemetry, extra packages) do not apply.
+No `TransactionHost`: a use case that must be atomic across tables gets **one repository method** running `db.transaction` (today only `PasswordChangeRepository.replaceCredentials`, which writes users, entries and refresh_tokens); it may touch other modules' tables, but services still never import other modules' repositories. No no response envelope `{ data, meta, success }`, no error codes in responses (status is unambiguous per endpoint), no `@/` path aliases. `AGENTS.md`-style suggestions from the Nest template (Observe telemetry, extra packages) do not apply.
 
 ## New pattern? Ask about the rules
 

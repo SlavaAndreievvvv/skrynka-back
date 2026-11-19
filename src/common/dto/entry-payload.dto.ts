@@ -1,7 +1,4 @@
-import {
-  IsBase64Bytes,
-  IsBase64Data,
-} from '../../common/validation/decorators.js';
+import { IsBase64Bytes, IsBase64Data } from '../validation/decorators.js';
 
 export const IV_BYTES = 12;
 export const MAX_CIPHERTEXT_LENGTH = 100_000;

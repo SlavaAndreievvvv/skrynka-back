@@ -2,7 +2,7 @@ import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
 import { randomBytes } from 'node:crypto';
 import { RegisterDto } from '../../auth/dto/register.dto.js';
-import { EntryPayloadDto } from '../../entries/dto/entry-payload.dto.js';
+import { EntryPayloadDto } from '../dto/entry-payload.dto.js';
 import { normalizeEmail } from './decorators.js';
 
 async function errorsOf<T extends object>(cls: new () => T, plain: object) {

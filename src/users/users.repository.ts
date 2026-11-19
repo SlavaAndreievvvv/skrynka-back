@@ -26,6 +26,16 @@ export class UsersRepository {
     return user ?? null;
   }
 
+  /** Current credentials version; `null` when the user no longer exists. */
+  async findCredentialsVersion(id: string): Promise<number | null> {
+    const [row] = await this.db
+      .select({ credentialsVersion: users.credentialsVersion })
+      .from(users)
+      .where(eq(users.id, id))
+      .limit(1);
+    return row ? row.credentialsVersion : null;
+  }
+
   /** Inserts the user; returns `null` if the email is already taken. */
   async createIfEmailFree(newUser: NewUser): Promise<User | null> {
     const [user] = await this.db

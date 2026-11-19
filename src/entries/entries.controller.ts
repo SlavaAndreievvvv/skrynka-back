@@ -12,7 +12,7 @@ import {
 } from '@nestjs/common';
 import type { AuthUser } from '../common/auth/auth-user.js';
 import { CurrentUser } from '../common/auth/current-user.decorator.js';
-import { EntryPayloadDto } from './dto/entry-payload.dto.js';
+import { EntryPayloadDto } from '../common/dto/entry-payload.dto.js';
 import type { EntryResponse } from './dto/entry.response.js';
 import { EntriesService } from './entries.service.js';
 

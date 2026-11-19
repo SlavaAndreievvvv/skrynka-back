@@ -6,7 +6,11 @@ import { hashRefreshToken, TokenService } from './token.service.js';
 
 const DAY = 86_400_000;
 const NOW = new Date('2026-01-01T00:00:00Z');
-const user = { id: '0b8f3e8c-6a39-4c55-9a0e-7f5f3a9a1c11', email: 'a@b.co' };
+const user = {
+  id: '0b8f3e8c-6a39-4c55-9a0e-7f5f3a9a1c11',
+  email: 'a@b.co',
+  credentialsVersion: 3,
+};
 const wellFormedToken = () => randomBytes(32).toString('base64url');
 
 function setup() {
@@ -41,11 +45,11 @@ describe('TokenService', () => {
   });
 
   describe('issue', () => {
-    it('signs an access token with sub and email', async () => {
+    it('signs an access token with sub, email and the credentials version', async () => {
       const { service, jwt } = setup();
       const { accessToken } = await service.issue(user);
       const claims = await jwt.verifyAsync(accessToken);
-      expect(claims).toMatchObject({ sub: user.id, email: user.email });
+      expect(claims).toMatchObject({ sub: user.id, email: user.email, ver: 3 });
       expect(claims.exp - claims.iat).toBe(900);
     });
 

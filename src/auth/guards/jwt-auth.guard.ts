@@ -11,6 +11,7 @@ import type {
   AuthUser,
 } from '../../common/auth/auth-user.js';
 import { IS_PUBLIC_KEY } from '../../common/auth/public.decorator.js';
+import { UsersRepository } from '../../users/users.repository.js';
 import type { AccessTokenPayload } from '../auth.types.js';
 
 const BEARER = /^Bearer (\S+)$/;
@@ -34,18 +35,22 @@ function isAccessTokenPayload(claims: unknown): claims is AccessTokenPayload {
   if (!isPlainObject(claims)) return false;
   const hasSubject = typeof claims.sub === 'string';
   const hasEmail = typeof claims.email === 'string';
-  return hasSubject && hasEmail;
+  const hasCredentialsVersion = Number.isInteger(claims.ver);
+  return hasSubject && hasEmail && hasCredentialsVersion;
 }
 
 /**
  * Registered globally (APP_GUARD): every route needs a valid access token
  * unless it is marked `@Public()`. Exposes the caller as `req.user`.
+ * A token issued before the last master-password change (`ver` behind
+ * users.credentials_version) is rejected: its tab still holds the old key.
  */
 @Injectable()
 export class JwtAuthGuard implements CanActivate {
   constructor(
     private readonly jwt: JwtService,
     private readonly reflector: Reflector,
+    private readonly users: UsersRepository,
   ) {}
 
   async canActivate(ctx: ExecutionContext): Promise<boolean> {
@@ -76,6 +81,11 @@ export class JwtAuthGuard implements CanActivate {
       throw new UnauthorizedException();
     }
     if (!isAccessTokenPayload(claims)) throw new UnauthorizedException();
+
+    const credentialsVersion = await this.users.findCredentialsVersion(
+      claims.sub,
+    );
+    if (credentialsVersion !== claims.ver) throw new UnauthorizedException();
     return { id: claims.sub, email: claims.email };
   }
 }

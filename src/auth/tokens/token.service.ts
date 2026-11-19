@@ -1,11 +1,14 @@
 import { Injectable } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { createHash, randomBytes } from 'node:crypto';
-import type { AuthUser } from '../../common/auth/auth-user.js';
 import { buildBase64UrlPattern } from '../../common/validation/base64.js';
 import { AppConfigService } from '../../config/app-config.service.js';
 import { REFRESH_TOKEN_BYTES } from '../auth.constants.js';
-import type { AccessTokenPayload, SessionTokens } from '../auth.types.js';
+import type {
+  AccessTokenPayload,
+  SessionTokens,
+  TokenSubject,
+} from '../auth.types.js';
 import { RefreshTokensRepository } from './refresh-tokens.repository.js';
 
 const REFRESH_TOKEN_PATTERN = buildBase64UrlPattern(REFRESH_TOKEN_BYTES);
@@ -24,8 +27,12 @@ export class TokenService {
     private readonly appConfig: AppConfigService,
   ) {}
 
-  async issue(user: AuthUser): Promise<SessionTokens> {
-    const payload: AccessTokenPayload = { sub: user.id, email: user.email };
+  async issue(user: TokenSubject): Promise<SessionTokens> {
+    const payload: AccessTokenPayload = {
+      sub: user.id,
+      email: user.email,
+      ver: user.credentialsVersion,
+    };
     const accessToken = await this.jwt.signAsync(payload);
 
     const refreshToken = randomBytes(REFRESH_TOKEN_BYTES).toString('base64url');

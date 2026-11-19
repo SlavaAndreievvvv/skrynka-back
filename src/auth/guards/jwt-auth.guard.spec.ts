@@ -3,6 +3,7 @@ import { Reflector } from '@nestjs/core';
 import { JwtService } from '@nestjs/jwt';
 import type { AuthenticatedRequest } from '../../common/auth/auth-user.js';
 import { Public } from '../../common/auth/public.decorator.js';
+import type { UsersRepository } from '../../users/users.repository.js';
 import { extractBearerToken, JwtAuthGuard } from './jwt-auth.guard.js';
 
 const jwt = new JwtService({
@@ -10,7 +11,17 @@ const jwt = new JwtService({
   signOptions: { algorithm: 'HS256', expiresIn: 900 },
   verifyOptions: { algorithms: ['HS256'] },
 });
-const guard = new JwtAuthGuard(jwt, new Reflector());
+const STORED_VERSION = 2;
+const users = { findCredentialsVersion: vi.fn() };
+const guard = new JwtAuthGuard(
+  jwt,
+  new Reflector(),
+  users as unknown as UsersRepository,
+);
+
+beforeEach(() => {
+  users.findCredentialsVersion.mockReset().mockResolvedValue(STORED_VERSION);
+});
 
 class ProtectedController {
   handler() {}
@@ -50,10 +61,45 @@ describe('extractBearerToken', () => {
 
 describe('JwtAuthGuard', () => {
   it('sets req.user from a valid token', async () => {
-    const token = await jwt.signAsync({ sub: 'user-id', email: 'a@b.co' });
+    const token = await jwt.signAsync({
+      sub: 'user-id',
+      email: 'a@b.co',
+      ver: STORED_VERSION,
+    });
     const { req, ctx } = contextWith(`Bearer ${token}`);
     await expect(guard.canActivate(ctx)).resolves.toBe(true);
     expect(req.user).toEqual({ id: 'user-id', email: 'a@b.co' });
+    expect(users.findCredentialsVersion).toHaveBeenCalledWith('user-id');
+  });
+
+  it('rejects a token issued before the last master-password change', async () => {
+    const token = await jwt.signAsync({
+      sub: 'user-id',
+      email: 'a@b.co',
+      ver: STORED_VERSION - 1,
+    });
+    await expect(
+      guard.canActivate(contextWith(`Bearer ${token}`).ctx),
+    ).rejects.toBeInstanceOf(UnauthorizedException);
+  });
+
+  it('rejects a token of a user that no longer exists', async () => {
+    users.findCredentialsVersion.mockResolvedValue(null);
+    const token = await jwt.signAsync({
+      sub: 'gone',
+      email: 'a@b.co',
+      ver: STORED_VERSION,
+    });
+    await expect(
+      guard.canActivate(contextWith(`Bearer ${token}`).ctx),
+    ).rejects.toBeInstanceOf(UnauthorizedException);
+  });
+
+  it('rejects a token without a credentials version (issued before versions existed)', async () => {
+    const token = await jwt.signAsync({ sub: 'user-id', email: 'a@b.co' });
+    await expect(
+      guard.canActivate(contextWith(`Bearer ${token}`).ctx),
+    ).rejects.toBeInstanceOf(UnauthorizedException);
   });
 
   it.each([
