@@ -33,6 +33,20 @@ export class EntriesRepository {
     return entry;
   }
 
+  /** One INSERT for the whole batch: atomic, all rows or none. */
+  createMany(userId: string, inputs: EntryInput[]): Promise<EntryView[]> {
+    return this.db
+      .insert(entries)
+      .values(
+        inputs.map((input) => ({
+          userId,
+          iv: input.iv,
+          ciphertext: input.ciphertext,
+        })),
+      )
+      .returning(ENTRY_VIEW_COLUMNS);
+  }
+
   /** `null` when the entry does not exist or belongs to someone else. */
   async updateOwned(
     userId: string,

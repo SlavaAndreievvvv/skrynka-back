@@ -18,6 +18,11 @@ export class EntriesService {
     return this.entries.create(userId, input);
   }
 
+  /** A backup batch, already re-encrypted with the current key in the browser. */
+  importBatch(userId: string, inputs: EntryInput[]): Promise<EntryView[]> {
+    return this.entries.createMany(userId, inputs);
+  }
+
   async update(
     userId: string,
     id: string,

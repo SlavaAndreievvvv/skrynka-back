@@ -10,6 +10,7 @@ Never change these without an explicit request. If a task seems to need it — s
 - Refresh tokens: 32 random bytes, only `sha256` stored, single use (`DELETE … RETURNING`), httpOnly `SameSite=Strict` cookie scoped to `/api/auth`.
 - JWT: HS256 pinned on sign **and** verify. Access tokens carry `ver` = `users.credentials_version`; `JwtAuthGuard` rejects a token whose `ver` is behind (issued before a master-password change).
 - Master-password change: fresh proof of the current password (`currentAuthKey`, wrong → 403), exactly all of the user's entries (else 409), everything swapped and every refresh token deleted in **one transaction** — a partial change would leave entries encrypted with a key nobody can derive. The 20 MB body limit applies to that route only.
+- Large bodies only where needed (`LARGE_BODY_ROUTES` in `app.setup.ts`): `/account/password` 20 MB, `/entries/import` 4 MB (batches of ≤ 500 entries, one INSERT). Every other route keeps the default 100 KB.
 - Randomness only from `node:crypto`. Secrets only from env (validated in `env.validation.ts`, read via `AppConfigService`, never echoed in errors).
 
 ## Logging

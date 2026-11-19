@@ -3,6 +3,7 @@ import cookieParser from 'cookie-parser';
 import express, {
   type NextFunction,
   type Request,
+  type RequestHandler,
   type Response,
 } from 'express';
 import helmet from 'helmet';
@@ -13,23 +14,39 @@ import {
   PASSWORD_ROUTE,
 } from './auth/auth.constants.js';
 import { AppConfigService } from './config/app-config.service.js';
+import {
+  ENTRIES_ROUTE,
+  IMPORT_BODY_LIMIT,
+  IMPORT_ROUTE,
+} from './entries/entries.constants.js';
 
-const PASSWORD_CHANGE_PATH = `/${API_PREFIX}/${ACCOUNT_ROUTE}/${PASSWORD_ROUTE}`;
-const parseLargeJson = express.json({ limit: PASSWORD_CHANGE_BODY_LIMIT });
+/** Routes that carry many entries at once; everything else keeps the default 100 KB. */
+const LARGE_BODY_ROUTES = [
+  {
+    path: `/${API_PREFIX}/${ACCOUNT_ROUTE}/${PASSWORD_ROUTE}`,
+    limit: PASSWORD_CHANGE_BODY_LIMIT,
+  },
+  {
+    path: `/${API_PREFIX}/${ENTRIES_ROUTE}/${IMPORT_ROUTE}`,
+    limit: IMPORT_BODY_LIMIT,
+  },
+] as const;
 
 /**
- * The password change sends every re-encrypted entry at once, far above the
- * default 100 KB. Only this route gets the larger limit. The function name must
- * not be `jsonParser`: Nest skips its own global JSON parser when a middleware
- * with that name is already registered. The global parser then sees the body
- * already parsed and leaves it alone.
+ * A JSON parser with a larger limit for one route. The returned function must
+ * not be named `jsonParser`: Nest skips its own global JSON parser when a
+ * middleware with that name is already registered. The global parser then
+ * sees the body already parsed and leaves it alone.
  */
-function parsePasswordChangeBody(
-  req: Request,
-  res: Response,
-  next: NextFunction,
-) {
-  parseLargeJson(req, res, next);
+function buildLargeBodyParser(limit: string): RequestHandler {
+  const parseJson = express.json({ limit });
+  return function parseLargeJsonBody(
+    req: Request,
+    res: Response,
+    next: NextFunction,
+  ) {
+    parseJson(req, res, next);
+  };
 }
 
 /** Global HTTP setup shared by main.ts and e2e tests. */
@@ -39,7 +56,9 @@ export function configureApp(app: INestApplication): INestApplication {
   app.setGlobalPrefix(API_PREFIX);
   app.use(helmet());
   app.use(cookieParser());
-  app.use(PASSWORD_CHANGE_PATH, parsePasswordChangeBody);
+  for (const route of LARGE_BODY_ROUTES) {
+    app.use(route.path, buildLargeBodyParser(route.limit));
+  }
   app.enableCors({ origin: appConfig.webOrigin, credentials: true });
   app.useGlobalPipes(
     new ValidationPipe({
