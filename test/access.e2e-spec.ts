@@ -42,6 +42,18 @@ describe('Access control (e2e)', () => {
     await http(app).post('/api/auth/logout').expect(204);
   });
 
+  it('no response may be cached (they carry ciphertext and tokens)', async () => {
+    const answers = [
+      await http(app)
+        .post('/api/auth/prelogin')
+        .send({ email: 'public@example.test' }),
+      await http(app).get('/api/entries'),
+      await http(app).get('/api/no-such-route'),
+    ];
+    for (const res of answers)
+      expect(res.headers['cache-control']).toBe('no-store');
+  });
+
   it('a malformed JSON body still yields 400 (global filter keeps Nest replies)', async () => {
     const res = await http(app)
       .post('/api/auth/prelogin')

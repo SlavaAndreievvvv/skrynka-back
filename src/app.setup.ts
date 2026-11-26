@@ -50,6 +50,11 @@ function buildLargeBodyParser(limit: string): RequestHandler {
   };
 }
 
+function preventCaching(_req: Request, res: Response, next: NextFunction) {
+  res.setHeader('Cache-Control', 'no-store');
+  next();
+}
+
 /** Global HTTP setup shared by main.ts and e2e tests. */
 export function configureApp(app: INestApplication): INestApplication {
   const appConfig = app.get(AppConfigService);
@@ -61,6 +66,8 @@ export function configureApp(app: INestApplication): INestApplication {
   }
   app.setGlobalPrefix(API_PREFIX);
   app.use(helmet());
+  // Responses carry ciphertext and tokens: no browser, CDN or proxy (Vercel rewrites honour it) may store them.
+  app.use(preventCaching);
   app.use(cookieParser());
   for (const route of LARGE_BODY_ROUTES) {
     app.use(route.path, buildLargeBodyParser(route.limit));
