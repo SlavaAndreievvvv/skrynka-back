@@ -21,3 +21,6 @@ Thumbs.db
 .idea/
 .vscode/*
 !.vscode/extensions.json
+
+# Vercel static output (created empty by scripts/vercel-build.mjs)
+public/
