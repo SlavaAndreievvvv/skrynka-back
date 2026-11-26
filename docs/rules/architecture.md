@@ -1,9 +1,14 @@
 # Architecture (NestJS 12, ESM)
 
 ```
+api/index.mjs                                Vercel Function: plain JS over dist/serverless.js (one app per instance)
+scripts/vercel-build.mjs                     Vercel build: migrations (production only) → nest build → public/robots.txt
+vercel.json                                  no framework preset · rewrite /(.*) → /api · fra1 · main only · cron
 src/
-├─ main.ts · app.module.ts · app.setup.ts   app.module = imports + global APP_GUARD/APP_FILTER only;
-│                                            app.setup = global HTTP setup, shared with e2e
+├─ main.ts · serverless.ts                   entries: main.ts listens (local, CI); serverless.ts returns the request
+│                                            listener for Vercel (no listen(), logs only error/warn)
+├─ app.module.ts · app.setup.ts             app.module = imports + global APP_GUARD/APP_FILTER only;
+│                                            app.setup = global HTTP setup, shared by both entries and e2e
 ├─ app.constants.ts                          API_PREFIX, GLOBAL_THROTTLE
 ├─ config/                                   AppConfigModule (@Global) · AppConfigService · env.validation
 ├─ db/                                       DbModule (@Global, provider `DB`) · schema.ts
@@ -65,6 +70,13 @@ rate-limits (infrastructure) →                 db
 ## Not used (deliberately)
 
 No `TransactionHost`: a use case that must be atomic across tables gets **one repository method** running `db.transaction` (today only `PasswordChangeRepository.replaceCredentials`, which writes users, entries and refresh_tokens); it may touch other modules' tables, but services still never import other modules' repositories. No no response envelope `{ data, meta, success }`, no error codes in responses (status is unambiguous per endpoint), no `@/` path aliases. `AGENTS.md`-style suggestions from the Nest template (Observe telemetry, extra packages) do not apply.
+
+## Hosting (Vercel)
+
+- **Vercel never compiles `src/`.** Its NestJS preset type-checks `src/main.ts` with its own settings (it broke on `helmet`'s CJS types), so the project has no preset: `nest build` compiles with our `tsconfig`, `api/index.mjs` imports `dist/serverless.js`.
+- Code must work **without `require(esm)` by default**: the Vercel runtime turns it off, and `@nestjs/throttler` 6 (CJS) requires ESM-only `@nestjs/common` 12 — production sets `NODE_OPTIONS=--experimental-require-module`. A new CJS dependency of an ESM-only package needs the same check.
+- Anything an instance keeps in memory is per instance: shared state goes to PostgreSQL (`THROTTLE_STORE=postgres`). Request bodies are capped at 4.5 MB by the platform.
+- Nothing from the repository root may become static: the build writes `public/` with only `robots.txt`; every path is rewritten to the function.
 
 ## New pattern? Ask about the rules
 
