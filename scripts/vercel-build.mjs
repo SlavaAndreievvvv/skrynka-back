@@ -1,6 +1,6 @@
 // Vercel build: migrations run only for production (preview builds have no database variables).
 import { execFileSync } from 'node:child_process';
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 
 // The CLIs' own entry files: no npx / .cmd shims, so the script works on any OS.
 const DRIZZLE_KIT = 'node_modules/drizzle-kit/bin.cjs';
@@ -21,5 +21,7 @@ if (vercelEnv === 'production') {
 
 runNode(NEST_CLI, ['build']);
 
-// An empty static output: otherwise Vercel would serve the repository root (source files) as static assets.
+// The only static file. Without a public/ of its own Vercel would serve the repository root (source
+// files) as static assets, and it rejects an empty one. Everything else is rewritten to api/index.mjs.
 mkdirSync('public', { recursive: true });
+writeFileSync('public/robots.txt', 'User-agent: *\nDisallow: /\n');
