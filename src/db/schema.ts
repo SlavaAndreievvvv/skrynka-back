@@ -62,6 +62,18 @@ export const refreshTokens = pgTable(
   (t) => [index('refresh_tokens_user_id_idx').on(t.userId)],
 );
 
+// Rate-limit counters shared by every serverless instance (THROTTLE_STORE=postgres).
+export const rateLimits = pgTable(
+  'rate_limits',
+  {
+    // Hashed by @nestjs/throttler from route + client IP + throttler name; no raw IP is stored.
+    key: text('key').primaryKey(),
+    hits: integer('hits').notNull(),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+  },
+  (t) => [index('rate_limits_expires_at_idx').on(t.expiresAt)],
+);
+
 export type User = typeof users.$inferSelect;
 export type NewUser = typeof users.$inferInsert;
 export type Entry = typeof entries.$inferSelect;

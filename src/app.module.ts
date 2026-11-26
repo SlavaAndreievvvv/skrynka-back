@@ -6,16 +6,33 @@ import { AuthModule } from './auth/auth.module.js';
 import { JwtAuthGuard } from './auth/guards/jwt-auth.guard.js';
 import { AllExceptionsFilter } from './common/filters/all-exceptions.filter.js';
 import { AppConfigModule } from './config/app-config.module.js';
+import { AppConfigService } from './config/app-config.service.js';
 import { DbModule } from './db/db.module.js';
 import { EntriesModule } from './entries/entries.module.js';
+import { MaintenanceModule } from './maintenance/maintenance.module.js';
+import { RateLimitsModule } from './rate-limits/rate-limits.module.js';
+import { PostgresThrottlerStorage } from './rate-limits/storage/postgres-throttler-storage.js';
 
 @Module({
   imports: [
     AppConfigModule,
-    ThrottlerModule.forRoot({ throttlers: [GLOBAL_THROTTLE] }),
+    ThrottlerModule.forRootAsync({
+      imports: [RateLimitsModule],
+      inject: [AppConfigService, PostgresThrottlerStorage],
+      // `undefined` storage → the throttler's own in-memory store.
+      useFactory: (
+        appConfig: AppConfigService,
+        postgresStorage: PostgresThrottlerStorage,
+      ) => ({
+        throttlers: [GLOBAL_THROTTLE],
+        storage:
+          appConfig.throttleStore === 'postgres' ? postgresStorage : undefined,
+      }),
+    }),
     DbModule,
     AuthModule,
     EntriesModule,
+    MaintenanceModule,
   ],
   providers: [
     // Order matters: rate limiting runs before authentication.

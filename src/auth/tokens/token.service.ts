@@ -70,6 +70,10 @@ export class TokenService {
     await this.refreshTokens.deleteExpired(userId, new Date());
   }
 
+  async purgeAllExpired(): Promise<void> {
+    await this.refreshTokens.deleteAllExpired(new Date());
+  }
+
   private isWellFormed(token: string | undefined): token is string {
     return token !== undefined && REFRESH_TOKEN_PATTERN.test(token);
   }

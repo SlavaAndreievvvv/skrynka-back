@@ -18,6 +18,23 @@ describe('validateEnv', () => {
       ACCESS_TOKEN_TTL: 900,
       REFRESH_TOKEN_TTL_DAYS: 30,
       COOKIE_SECURE: false,
+      THROTTLE_STORE: 'memory',
+      TRUST_PROXY: false,
+      CRON_SECRET: null,
+    });
+  });
+
+  it('reads the deployment settings', () => {
+    const env = validateEnv({
+      ...base(),
+      THROTTLE_STORE: 'postgres',
+      TRUST_PROXY: 'true',
+      CRON_SECRET: 'c'.repeat(48),
+    });
+    expect(env).toMatchObject({
+      THROTTLE_STORE: 'postgres',
+      TRUST_PROXY: true,
+      CRON_SECRET: 'c'.repeat(48),
     });
   });
 
@@ -50,6 +67,16 @@ describe('validateEnv', () => {
       /JWT_SECRET must be a random string/,
     ],
     ['secrets equal', { PRELOGIN_SECRET: JWT }, /must differ/],
+    [
+      'THROTTLE_STORE unknown',
+      { THROTTLE_STORE: 'redis' },
+      /THROTTLE_STORE must be one of memory, postgres/,
+    ],
+    [
+      'CRON_SECRET too short',
+      { CRON_SECRET: 'short' },
+      /CRON_SECRET must be a random string/,
+    ],
     ['PORT not an integer', { PORT: '30.5' }, /PORT must be an integer/],
     [
       'ACCESS_TOKEN_TTL too small',

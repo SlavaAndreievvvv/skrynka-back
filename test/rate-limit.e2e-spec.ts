@@ -31,6 +31,14 @@ describe('Rate limiting (e2e)', () => {
     expect(statuses[10]).toBe(429);
   });
 
+  it('without TRUST_PROXY a forged X-Forwarded-For does not escape the limit', async () => {
+    await http(app)
+      .post('/api/auth/prelogin')
+      .set('X-Forwarded-For', '203.0.113.7')
+      .send({ email: 'rate-limit@example.test' })
+      .expect(429);
+  });
+
   it('/auth/refresh: 30 per minute, the 31st → 429', async () => {
     const statuses = await statusesOf(31, () =>
       http(app).post('/api/auth/refresh'),

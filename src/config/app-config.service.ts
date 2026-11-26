@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { DAY_MS } from '../common/time.js';
-import type { Env } from './env.validation.js';
+import type { Env, ThrottleStore } from './env.validation.js';
 
 /**
  * The only way to read configuration. Values are validated at startup by
@@ -42,5 +42,20 @@ export class AppConfigService {
 
   get cookieSecure(): boolean {
     return this.config.get('COOKIE_SECURE', { infer: true });
+  }
+
+  /** `postgres` on serverless hosting: in-memory counters are per instance there. */
+  get throttleStore(): ThrottleStore {
+    return this.config.get('THROTTLE_STORE', { infer: true });
+  }
+
+  /** Behind a proxy that overwrites X-Forwarded-For (Vercel): the client IP comes from it. */
+  get trustProxy(): boolean {
+    return this.config.get('TRUST_PROXY', { infer: true });
+  }
+
+  /** `null` disables the maintenance endpoint. */
+  get cronSecret(): string | null {
+    return this.config.get('CRON_SECRET', { infer: true });
   }
 }

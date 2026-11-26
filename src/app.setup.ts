@@ -1,6 +1,7 @@
 import { type INestApplication, ValidationPipe } from '@nestjs/common';
 import cookieParser from 'cookie-parser';
 import express, {
+  type Express,
   type NextFunction,
   type Request,
   type RequestHandler,
@@ -53,6 +54,11 @@ function buildLargeBodyParser(limit: string): RequestHandler {
 export function configureApp(app: INestApplication): INestApplication {
   const appConfig = app.get(AppConfigService);
 
+  // Vercel overwrites X-Forwarded-For with the visitor's IP, so the rate limiter keys on the client, not the proxy.
+  if (appConfig.trustProxy) {
+    const expressApp: Express = app.getHttpAdapter().getInstance();
+    expressApp.set('trust proxy', true);
+  }
   app.setGlobalPrefix(API_PREFIX);
   app.use(helmet());
   app.use(cookieParser());

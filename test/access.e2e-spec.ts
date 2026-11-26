@@ -26,6 +26,7 @@ describe('Access control (e2e)', () => {
     ['DELETE', `/api/entries/${entryId}`],
     ['POST', '/api/entries/import'],
     ['POST', '/api/account/password'],
+    ['GET', '/api/maintenance/purge'],
   ])('%s %s without a token → 401', async (method, path) => {
     const res = await http(app)
       [method.toLowerCase() as 'get' | 'post' | 'patch' | 'delete'](path)

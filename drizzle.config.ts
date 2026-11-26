@@ -6,7 +6,9 @@ try {
   // .env is optional: CI and production pass variables through the environment.
 }
 
-const databaseUrl = process.env.DATABASE_URL;
+// Migrations need a direct connection; Neon puts it in DATABASE_URL_UNPOOLED (the app uses the pooled one).
+const databaseUrl =
+  process.env.DATABASE_URL_UNPOOLED ?? process.env.DATABASE_URL;
 if (!databaseUrl) throw new Error('DATABASE_URL is required for drizzle-kit');
 
 export default defineConfig({

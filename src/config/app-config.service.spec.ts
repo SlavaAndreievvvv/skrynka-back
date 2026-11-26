@@ -20,6 +20,9 @@ describe('AppConfigService', () => {
     ACCESS_TOKEN_TTL: '600',
     REFRESH_TOKEN_TTL_DAYS: '7',
     COOKIE_SECURE: 'true',
+    THROTTLE_STORE: 'postgres',
+    TRUST_PROXY: 'true',
+    CRON_SECRET: 'c'.repeat(48),
   });
 
   it('exposes validated, typed values', () => {
@@ -28,6 +31,9 @@ describe('AppConfigService', () => {
     expect(appConfig.webOrigin).toBe('http://localhost:5173');
     expect(appConfig.jwtSecret).toBe('j'.repeat(48));
     expect(appConfig.preloginSecret).toBe('p'.repeat(48));
+    expect(appConfig.throttleStore).toBe('postgres');
+    expect(appConfig.trustProxy).toBe(true);
+    expect(appConfig.cronSecret).toBe('c'.repeat(48));
     expect(appConfig.accessTokenTtlSeconds).toBe(600);
     expect(appConfig.cookieSecure).toBe(true);
   });

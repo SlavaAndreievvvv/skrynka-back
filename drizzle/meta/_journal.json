@@ -15,6 +15,13 @@
       "when": 1795102661369,
       "tag": "0001_marvelous_kingpin",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1795716176770,
+      "tag": "0002_tiresome_tag",
+      "breakpoints": true
     }
   ]
 }

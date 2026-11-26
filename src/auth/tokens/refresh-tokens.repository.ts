@@ -44,4 +44,8 @@ export class RefreshTokensRepository {
         and(eq(refreshTokens.userId, userId), lt(refreshTokens.expiresAt, now)),
       );
   }
+
+  async deleteAllExpired(now: Date): Promise<void> {
+    await this.db.delete(refreshTokens).where(lt(refreshTokens.expiresAt, now));
+  }
 }

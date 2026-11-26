@@ -24,6 +24,6 @@ export const REFRESH_THROTTLE = { default: { limit: 30, ttl: MINUTE_MS } };
 /** Master-password change: POST /api/account/password (an authenticated, refreshable route). */
 export const ACCOUNT_ROUTE = 'account';
 export const PASSWORD_ROUTE = 'password';
-/** The request carries every re-encrypted entry at once (each up to ~100 KB). */
-export const PASSWORD_CHANGE_BODY_LIMIT = '20mb';
+/** Every re-encrypted entry in one request; Vercel Functions accept at most 4.5 MB. */
+export const PASSWORD_CHANGE_BODY_LIMIT = '4mb';
 export const MAX_REENCRYPTED_ENTRIES = 10_000;

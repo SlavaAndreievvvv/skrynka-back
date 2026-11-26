@@ -37,7 +37,8 @@ import { TokenService } from './tokens/token.service.js';
     RefreshTokensRepository,
     RefreshCookie,
   ],
-  // The global JwtAuthGuard (registered in AppModule) needs JwtService and UsersRepository.
-  exports: [JwtModule, UsersModule],
+  // The global JwtAuthGuard (registered in AppModule) needs JwtService and UsersRepository;
+  // MaintenanceModule purges refresh tokens through TokenService.
+  exports: [JwtModule, UsersModule, TokenService],
 })
 export class AuthModule {}

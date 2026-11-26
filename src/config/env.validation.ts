@@ -11,7 +11,13 @@ export interface Env {
   ACCESS_TOKEN_TTL: number;
   REFRESH_TOKEN_TTL_DAYS: number;
   COOKIE_SECURE: boolean;
+  THROTTLE_STORE: ThrottleStore;
+  TRUST_PROXY: boolean;
+  CRON_SECRET: string | null;
 }
+
+export const THROTTLE_STORES = ['memory', 'postgres'] as const;
+export type ThrottleStore = (typeof THROTTLE_STORES)[number];
 
 type RawEnv = Record<string, unknown>;
 
@@ -66,6 +72,23 @@ function readBoolean(raw: RawEnv, key: string, fallback: boolean): boolean {
   throw new Error(`Env: ${key} must be true or false`);
 }
 
+function readThrottleStore(raw: RawEnv): ThrottleStore {
+  const value = raw.THROTTLE_STORE;
+  if (isBlank(value)) return 'memory';
+  const store = THROTTLE_STORES.find((candidate) => candidate === value);
+  if (store === undefined) {
+    throw new Error(
+      `Env: THROTTLE_STORE must be one of ${THROTTLE_STORES.join(', ')}`,
+    );
+  }
+  return store;
+}
+
+function readOptionalSecret(raw: RawEnv, key: string): string | null {
+  if (isBlank(raw[key])) return null;
+  return readSecret(raw, key);
+}
+
 export function validateEnv(raw: RawEnv): Env {
   const env: Env = {
     DATABASE_URL: readString(raw, 'DATABASE_URL'),
@@ -76,6 +99,9 @@ export function validateEnv(raw: RawEnv): Env {
     ACCESS_TOKEN_TTL: readInt(raw, 'ACCESS_TOKEN_TTL', 60, 900),
     REFRESH_TOKEN_TTL_DAYS: readInt(raw, 'REFRESH_TOKEN_TTL_DAYS', 1, 30),
     COOKIE_SECURE: readBoolean(raw, 'COOKIE_SECURE', false),
+    THROTTLE_STORE: readThrottleStore(raw),
+    TRUST_PROXY: readBoolean(raw, 'TRUST_PROXY', false),
+    CRON_SECRET: readOptionalSecret(raw, 'CRON_SECRET'),
   };
   if (env.JWT_SECRET === env.PRELOGIN_SECRET) {
     throw new Error('Env: JWT_SECRET and PRELOGIN_SECRET must differ');

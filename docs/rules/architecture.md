@@ -20,7 +20,9 @@ src/
 │  ├─ password-change/                       controller (POST /account/password) · service · repository (one transaction) · hasSameEntrySet
 │  ├─ guards/                                JwtAuthGuard (registered globally in AppModule)
 │  └─ dto/
-└─ entries/                                  module · controller · service · repository · types · dto/
+├─ entries/                                  module · controller · service · repository · types · dto/
+├─ rate-limits/                              RateLimitsRepository (one upsert per hit) · storage/PostgresThrottlerStorage (THROTTLE_STORE=postgres)
+└─ maintenance/                              GET /maintenance/purge for Vercel Cron · guards/CronSecretGuard · service (refresh tokens + rate-limit windows)
 ```
 
 ## Layers
@@ -43,6 +45,8 @@ src/
 ```
 auth (orchestrator) → users (infrastructure) → common, config, db
 entries (domain)    →                          common, config, db
+maintenance (orchestrator) → auth (TokenService), rate-limits (PostgresThrottlerStorage)
+rate-limits (infrastructure) →                 db
 ```
 
 - No cycles, no `forwardRef`. Domain modules do not import each other or the orchestrator — shared request-level pieces (`AuthUser`, `@CurrentUser()`, `@Public()`) live in `common/auth`.

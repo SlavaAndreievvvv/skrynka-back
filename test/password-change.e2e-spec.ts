@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import {
   createTestApp,
   deleteTestUsers,
@@ -158,6 +159,19 @@ describe('Master-password change (e2e)', () => {
       .post('/api/entries')
       .set(bearer(alice.accessToken))
       .send({ iv: randomBase64(12), ciphertext: 'A'.repeat(150_000) })
+      .expect(413);
+  });
+
+  it('a body above the 4 MB route limit (Vercel accepts 4.5 MB) → 413', async () => {
+    const huge = {
+      id: randomUUID(),
+      iv: randomBase64(12),
+      ciphertext: 'A'.repeat(90_000),
+    };
+    await http(app)
+      .post(PATH)
+      .set(bearer(alice.accessToken))
+      .send({ entries: Array.from({ length: 50 }, () => huge) })
       .expect(413);
   });
 
